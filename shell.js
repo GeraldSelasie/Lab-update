@@ -6,6 +6,32 @@ const key = config.publicKey || '';
 let authMode = '', mode = '', session = null, role = '', revision = 0;
 let pending = null, saving = false, blocked = false, timer = null, current = null;
 const frame = $('frame');
+const sessionKey = 'lab-update-auth-session-v1';
+let renewal = null;
+function rememberSession() {
+  if (!session?.access_token || !session?.refresh_token) return;
+  try { sessionStorage.setItem(sessionKey, JSON.stringify(session)); } catch {}
+}
+function forgetSession() {
+  try { sessionStorage.removeItem(sessionKey); } catch {}
+}
+async function renewSession() {
+  if (renewal) return renewal;
+  renewal = renewSessionOnce();
+  try { await renewal; } finally { renewal=null; }
+}
+async function renewSessionOnce() {
+  if (!session?.refresh_token) throw Object.assign(Error('Please sign in again.'), {authExpired:true});
+  const res = await fetch(base + '/auth/v1/token?grant_type=refresh_token', {
+    method:'POST', headers:headers(key), body:JSON.stringify({refresh_token:session.refresh_token})
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(Error(body.msg || body.message || 'Session renewal failed.'), {
+    authExpired:res.status===400 || res.status===401 || res.status===403
+  });
+  session = body;
+  rememberSession();
+}
 document.documentElement.dataset.theme = 'pulse';
 frame.addEventListener('load', () => {
   const theme = frame.contentDocument?.documentElement.dataset.theme;
@@ -20,10 +46,8 @@ function headers(token = session?.access_token) {
 async function jsonRequest(url, options = {}, retry = true) {
   let res = await fetch(base + url, { ...options, headers: { ...headers(), ...options.headers } });
   if (res.status === 401 && session?.refresh_token && retry) {
-    const renewed = await fetch(base + '/auth/v1/token?grant_type=refresh_token', {
-      method:'POST', headers:headers(key), body:JSON.stringify({refresh_token:session.refresh_token})
-    });
-    if (renewed.ok) { session = await renewed.json(); return jsonRequest(url, options, false); }
+    await renewSession();
+    return jsonRequest(url, options, false);
   }
   const body = await res.json().catch(() => null);
   if (!res.ok) throw Error(body?.error || body?.msg || body?.message || 'Request failed (' + res.status + ')');
@@ -71,6 +95,19 @@ function authForm(kind) {
   $('password-label').hidden=kind!=='admin'; $('password').required=kind==='admin';
   $('register').hidden=kind==='admin'; $('name').focus();
 }
+async function openCloudSession() {
+    if (!session?.user?.id) throw Object.assign(Error('Please sign in again.'), {authExpired:true});
+    const ger_profiles=await jsonRequest('/rest/v1/ger_profiles?id=eq.'+session.user.id+'&select=role');
+    role=ger_profiles[0]?.role || 'member';
+    const rows=await jsonRequest('/rest/v1/ger_workspaces?owner=eq.'+session.user.id+'&select=data,revision');
+    revision=rows[0]?.revision || 0; mode='cloud'; blocked=false; pending=null;
+    $('ai').hidden=role!=='admin' || config.aiEnabled!==true; $('versions').hidden=false; $('recovery').hidden=false; $('reload').hidden=true; $('retry').hidden=true;
+    $('connection').textContent=role==='admin'?'Ger · Admin':'Signed in';
+    status(revision?'Saved to cloud':'New workspace');
+    $('password').value=''; $('pin').value='';
+    rememberSession();
+    openFrame(rows[0]?.data || emptyWorkspace());
+}
 async function signIn(register=false) {
   error('');
   if (!configured()) { error('Configure Supabase in config.js to enable accounts. The public demo works now.'); return; }
@@ -82,17 +119,38 @@ async function signIn(register=false) {
       session=await jsonRequest('/functions/v1/ger-pin-auth',{method:'POST',headers:headers(key),
         body:JSON.stringify({action:register?'register':'login',username:$('name').value.trim(),pin:$('pin').value})},false);
     }
-    const ger_profiles=await jsonRequest('/rest/v1/ger_profiles?id=eq.'+session.user.id+'&select=role');
-    role=ger_profiles[0]?.role || 'member';
-    const rows=await jsonRequest('/rest/v1/ger_workspaces?owner=eq.'+session.user.id+'&select=data,revision');
-    revision=rows[0]?.revision || 0; mode='cloud'; blocked=false; pending=null;
-    $('ai').hidden=role!=='admin' || config.aiEnabled!==true; $('versions').hidden=false; $('recovery').hidden=false; $('reload').hidden=true; $('retry').hidden=true;
-    $('connection').textContent=role==='admin'?'Ger · Admin':'Signed in';
-    status(revision?'Saved to cloud':'New workspace');
-    $('password').value=''; $('pin').value='';
-    openFrame(rows[0]?.data || emptyWorkspace());
+    await openCloudSession();
+    $('restore-session').hidden=true;
   } catch(e) { session=null; error(e.message); }
 }
+async function restoreSession() {
+  if (!configured()) return;
+  let stored;
+  try { stored=JSON.parse(sessionStorage.getItem(sessionKey) || 'null'); } catch { return; }
+  if (!stored?.access_token || !stored?.refresh_token || !stored?.user?.id) return;
+  session=stored;
+  $('connection').textContent='Restoring session…';
+  $('restore-session').hidden=true;
+  for (const id of ['demo','guest','admin']) $(id).disabled=true;
+  error('');
+  try {
+    if (session.expires_at && session.expires_at <= Date.now()/1000 + 30) await renewSession();
+    await openCloudSession();
+  } catch(e) {
+    session=null;
+    $('connection').textContent='Ready';
+    if (e.authExpired) {
+      forgetSession();
+      error('Your session expired. Please sign in again.');
+    } else {
+      error('Could not restore your workspace. Check your connection and retry.');
+      $('restore-session').hidden=false;
+    }
+  } finally {
+    for (const id of ['demo','guest','admin']) $(id).disabled=false;
+  }
+}
+$('restore-session').onclick=restoreSession;
 async function flush() {
   if(mode!=='cloud' || saving || blocked || !pending) return;
   const data=pending; pending=null; saving=true; status('Saving…');
@@ -158,7 +216,7 @@ $('logout').onclick=async()=>{
   leave();
 };
 function leave() {
-  frame.removeAttribute('src'); sessionStorage.removeItem('ger-bootstrap');
+  frame.removeAttribute('src'); sessionStorage.removeItem('ger-bootstrap'); forgetSession();
   mode='';session=null;role='';current=null;pending=null;blocked=false;revision=0;
   $('workspace').hidden=true;$('landing').hidden=false;$('auth').hidden=true;
   $('connection').textContent=configured()?'Ready':'Local demo';error('');
@@ -199,3 +257,4 @@ $('ai').onclick=()=>{
 };
 $('connection').textContent=configured()?'Ready':'Demo available';
 if(new URLSearchParams(location.search).get('demo')==='1') openDemo();
+else restoreSession();
