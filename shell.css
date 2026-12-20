@@ -14,7 +14,7 @@ iframe{display:block;width:100%;height:calc(100dvh - 104px);border:0}
 dialog{width:min(540px,94vw);border:1px solid #c8d5e1;border-radius:12px;padding:18px}dialog::backdrop{background:#17263866}.close{float:right}#panel-content{clear:both;padding-top:8px}
 
 .wordmark{display:flex;align-items:center;gap:10px}
-.wordmark img{display:block;filter:drop-shadow(0 0 9px #66cfff55)}
+.wordmark .lab-mark{display:block;flex:none;filter:drop-shadow(0 0 9px #66cfff55)}
 .wordmark strong{letter-spacing:-.035em}
 html[data-theme="pulse"] body{
   min-height:100dvh;color:#edf4ff;color-scheme:dark;

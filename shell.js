@@ -6,38 +6,24 @@ const key = config.publicKey || '';
 let authMode = '', mode = '', session = null, role = '', revision = 0;
 let pending = null, saving = false, blocked = false, timer = null, current = null;
 const frame = $('frame');
-const sessionKey = 'lab-update-auth-session-v1';
-let renewal = null;
-function rememberSession() {
-  if (!session?.access_token || !session?.refresh_token) return;
-  try { sessionStorage.setItem(sessionKey, JSON.stringify(session)); } catch {}
-}
-function forgetSession() {
-  try { sessionStorage.removeItem(sessionKey); } catch {}
-}
-async function renewSession() {
-  if (renewal) return renewal;
-  renewal = renewSessionOnce();
-  try { await renewal; } finally { renewal=null; }
-}
-async function renewSessionOnce() {
-  if (!session?.refresh_token) throw Object.assign(Error('Please sign in again.'), {authExpired:true});
-  const res = await fetch(base + '/auth/v1/token?grant_type=refresh_token', {
-    method:'POST', headers:headers(key), body:JSON.stringify({refresh_token:session.refresh_token})
-  });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(Error(body.msg || body.message || 'Session renewal failed.'), {
-    authExpired:res.status===400 || res.status===401 || res.status===403
-  });
-  session = body;
-  rememberSession();
-}
 document.documentElement.dataset.theme = 'pulse';
 frame.addEventListener('load', () => {
   const theme = frame.contentDocument?.documentElement.dataset.theme;
   if (theme) document.documentElement.dataset.theme = theme;
 });
 const configured = () => base.startsWith('https://') && !base.includes('YOUR_PROJECT') && key && !key.includes('YOUR_');
+const authClient = configured() && window.createLabAuth ? window.createLabAuth(base,key) : null;
+if (authClient) authClient.auth.onAuthStateChange((event, next) => {
+  if (next) session=next;
+  if (event==='SIGNED_OUT') {
+    session=null;
+    if (mode==='cloud') {
+      blocked=true;
+      $('reload').hidden=true;
+      status('Session ended · download a copy before signing in again');
+    }
+  }
+});
 function status(text) { $('sync').textContent = text; }
 function error(text) { $('error').textContent = text; }
 function headers(token = session?.access_token) {
@@ -46,7 +32,9 @@ function headers(token = session?.access_token) {
 async function jsonRequest(url, options = {}, retry = true) {
   let res = await fetch(base + url, { ...options, headers: { ...headers(), ...options.headers } });
   if (res.status === 401 && session?.refresh_token && retry) {
-    await renewSession();
+    const {data,error}=await authClient.auth.refreshSession();
+    if (error || !data.session) throw Error(error?.message || 'Please sign in again.');
+    session=data.session;
     return jsonRequest(url, options, false);
   }
   const body = await res.json().catch(() => null);
@@ -105,42 +93,44 @@ async function openCloudSession() {
     $('connection').textContent=role==='admin'?'Ger · Admin':'Signed in';
     status(revision?'Saved to cloud':'New workspace');
     $('password').value=''; $('pin').value='';
-    rememberSession();
     openFrame(rows[0]?.data || emptyWorkspace());
 }
 async function signIn(register=false) {
   error('');
   if (!configured()) { error('Configure Supabase in config.js to enable accounts. The public demo works now.'); return; }
+  if (!authClient) { error('Login library did not load. Refresh the page and try again.'); return; }
   try {
     if (authMode==='admin') {
-      session=await jsonRequest('/auth/v1/token?grant_type=password',{method:'POST',
-        headers:headers(key),body:JSON.stringify({email:$('name').value.trim(),password:$('password').value})},false);
+      const result=await authClient.auth.signInWithPassword({email:$('name').value.trim(),password:$('password').value});
+      if (result.error) throw result.error;
+      session=result.data.session;
     } else {
-      session=await jsonRequest('/functions/v1/ger-pin-auth',{method:'POST',headers:headers(key),
+      const tokens=await jsonRequest('/functions/v1/ger-pin-auth',{method:'POST',headers:headers(key),
         body:JSON.stringify({action:register?'register':'login',username:$('name').value.trim(),pin:$('pin').value})},false);
+      const result=await authClient.auth.setSession({access_token:tokens.access_token,refresh_token:tokens.refresh_token});
+      if (result.error) throw result.error;
+      session=result.data.session;
     }
     await openCloudSession();
     $('restore-session').hidden=true;
   } catch(e) { session=null; error(e.message); }
 }
 async function restoreSession() {
-  if (!configured()) return;
-  let stored;
-  try { stored=JSON.parse(sessionStorage.getItem(sessionKey) || 'null'); } catch { return; }
-  if (!stored?.access_token || !stored?.refresh_token || !stored?.user?.id) return;
-  session=stored;
+  if (!authClient) return;
   $('connection').textContent='Restoring session…';
   $('restore-session').hidden=true;
   for (const id of ['demo','guest','admin']) $(id).disabled=true;
   error('');
   try {
-    if (session.expires_at && session.expires_at <= Date.now()/1000 + 30) await renewSession();
+    const result=await authClient.auth.getSession();
+    if (result.error) throw result.error;
+    session=result.data.session;
+    if (!session) { $('connection').textContent='Ready'; return; }
     await openCloudSession();
   } catch(e) {
     session=null;
     $('connection').textContent='Ready';
     if (e.authExpired) {
-      forgetSession();
       error('Your session expired. Please sign in again.');
     } else {
       error('Could not restore your workspace. Check your connection and retry.');
@@ -215,8 +205,16 @@ $('logout').onclick=async()=>{
   }
   leave();
 };
-function leave() {
-  frame.removeAttribute('src'); sessionStorage.removeItem('ger-bootstrap'); forgetSession();
+async function leave() {
+  if (mode==='cloud' && authClient) {
+    const result=await authClient.auth.signOut({scope:'local'});
+    if (result.error) {
+      try { localStorage.removeItem(window.labAuthStorageKey(base)); } catch {}
+      location.replace(location.pathname);
+      return;
+    }
+  }
+  frame.removeAttribute('src'); sessionStorage.removeItem('ger-bootstrap');
   mode='';session=null;role='';current=null;pending=null;blocked=false;revision=0;
   $('workspace').hidden=true;$('landing').hidden=false;$('auth').hidden=true;
   $('connection').textContent=configured()?'Ready':'Local demo';error('');

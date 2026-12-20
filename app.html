@@ -4,7 +4,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Lab Update</title>
-<link rel="icon" type="image/svg+xml" href="logo.svg">
 <style>
 :root {
   color-scheme: light;
@@ -94,7 +93,8 @@ h3 { font-size: .98rem; }
 .load-dropzone strong { color: var(--ink); font-size: .83rem; }
 .load-dropzone button { justify-self: center; }
 .load-dropzone.is-dragging { border-color: var(--accent); background: var(--tint); color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent); }
-.brand { padding: 3px 9px; font-weight: 700; letter-spacing: -.02em; }
+.brand { padding: 3px 9px; font-weight: 700; letter-spacing: -.02em; display:flex; align-items:center; gap:8px; }
+.brand .lab-mark { display:block; flex:none; }
 .sidebar nav, .sidebar .toolbox { display: grid; gap: 4px; }
 .sidebar button { text-align: left; }
 .sidebar button[aria-current="page"] { background: var(--tint); color: var(--accent); border-color: var(--line); }
@@ -527,7 +527,15 @@ textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: .81re
 <body>
 <div class="shell">
   <aside class="sidebar">
-    <div class="brand"><img src="logo.svg" alt="" width="28" height="28" style="vertical-align:middle;margin-right:6px">Lab Update</div>
+    <div class="brand">
+      <svg class="lab-mark" aria-hidden="true" width="30" height="30" viewBox="0 0 64 64" fill="none">
+        <rect x="2" y="2" width="60" height="60" rx="17" fill="#101a30"/>
+        <circle cx="32" cy="32" r="24" stroke="#69e4ff" stroke-width="2.6"/>
+        <path d="M32 10v4M12 32h4M52 32h-4M32 50v4M32 17v8l7 4" stroke="#79ddff" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M27 30h10m-8 0v7l-6 10c-1 2 0 3 3 3h12c3 0 4-1 3-3l-6-10v-7" fill="#172541" stroke="#c6b3ff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M26 44h13" stroke="#69e4ff" stroke-width="2" stroke-linecap="round"/>
+      </svg>Lab Update
+    </div>
     <nav aria-label="Research views">
       <button type="button" class="quiet" data-view="today">Today</button>
       <button type="button" class="quiet" data-view="projects">Projects</button>
