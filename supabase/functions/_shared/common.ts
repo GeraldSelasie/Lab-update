@@ -12,14 +12,15 @@ export function env(key: string) {
   return value;
 }
 export async function mac(value: string) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env("PIN_DERIVATION_SECRET")),
+  const secret = Deno.env.get("GER_PIN_DERIVATION_SECRET") || env("SUPABASE_SERVICE_ROLE_KEY");
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)));
   return Array.from(bytes, x => x.toString(16).padStart(2, "0")).join("");
 }
 export async function slot(bucket: string, limit: number, seconds: number) {
   const key = env("SUPABASE_SERVICE_ROLE_KEY");
-  const res = await fetch(env("SUPABASE_URL") + "/rest/v1/rpc/take_request_slot", {
+  const res = await fetch(env("SUPABASE_URL") + "/rest/v1/rpc/ger_take_request_slot", {
     method: "POST", headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
     body: JSON.stringify({ p_bucket: await mac(bucket), p_limit: limit, p_seconds: seconds }),
   });

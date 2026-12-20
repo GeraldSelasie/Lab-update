@@ -11,24 +11,24 @@ This folder is the GitHub repository to upload. It contains the public interface
 
 ## Set up
 
-1. Create a Supabase project. In its Auth settings disable public signups. The PIN function creates member accounts through the server. Create your admin email/password user in the Supabase dashboard and confirm the email there.
-2. Apply the SQL in `supabase/migrations/20261221000100_workspaces.sql` using the SQL editor, or use the Supabase CLI with `supabase link --project-ref YOUR_PROJECT_REF` and `supabase db push`. Use one method.
+1. Open the existing **CREW Christmas 2026** project. Keep its Auth settings unchanged. Create a separate admin email/password user for Ger Lab in Authentication → Users and confirm the email there.
+2. In that project's SQL editor, run `supabase/migrations/20261221000100_workspaces.sql` once. It creates only Ger Lab tables and functions with the `ger_` prefix. Do not use `db push` against the shared project.
 3. In the SQL editor, promote your account, replacing the email below.
 
    ```sql
-   update public.profiles set role = 'admin'
-   where id = (select id from auth.users where email = 'YOUR_ADMIN_EMAIL');
+   insert into public.ger_profiles(id, role)
+   select id, 'admin' from auth.users where email = 'YOUR_ADMIN_EMAIL'
+   on conflict (id) do update set role = excluded.role;
    ```
 
-4. Install and sign in to the Supabase CLI. From this folder, link the project as above. Set a long random server secret, then deploy the functions.
+4. Install and sign in to the Supabase CLI. Find the project reference in the existing project's settings. From this folder, set a long random server secret and deploy the functions using that reference.
 
    ```sh
-   supabase secrets set PIN_DERIVATION_SECRET=YOUR_LONG_RANDOM_SECRET
-   supabase functions deploy pin-auth --no-verify-jwt
-   supabase functions deploy ai-suggest --no-verify-jwt
+   supabase secrets set GER_PIN_DERIVATION_SECRET=YOUR_LONG_RANDOM_SECRET --project-ref YOUR_PROJECT_REF
+   supabase functions deploy ger-pin-auth --no-verify-jwt --project-ref YOUR_PROJECT_REF
    ```
 
-   The PIN secret must remain stable. Changing it prevents existing PIN users from signing in. Supabase supplies its URL and API keys to edge functions. For AI, optionally set `OPENAI_API_KEY` as a Supabase secret. You can also set `OPENAI_MODEL`. Never put either the service role key or the OpenAI key in GitHub or `config.js`.
+   The PIN secret must remain stable. Changing it prevents existing PIN users from signing in. If it is unset, the function uses the Supabase service role key as its secret, so rotating that key also affects PIN login. Supabase supplies its URL and API keys to edge functions. AI asks for confirmation before sending each entered note to OpenAI. Set `GER_OPENAI_API_KEY` in Supabase Edge Function secrets to enable responses. Never put secret keys in GitHub or `config.js`.
 5. Edit `public/config.js` with your Supabase project URL and public anon key. These public values can be committed. Upload this folder's contents to the root of a GitHub repository, including `.github` and `supabase`. In GitHub Settings → Pages choose GitHub Actions as the source. Run the Pages workflow or push to main.
 6. Open the Pages URL, choose Admin sign in, and sign in with your admin email and password. In the workspace choose Load data and select the separate private import file. Confirm the import. The cloud status should say Saved to cloud. Open the site on another device and sign in to see the same workspace.
 

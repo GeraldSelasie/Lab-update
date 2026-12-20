@@ -10,7 +10,7 @@ const configured = () => base.startsWith('https://') && !base.includes('YOUR_PRO
 function status(text) { $('sync').textContent = text; }
 function error(text) { $('error').textContent = text; }
 function headers(token = session?.access_token) {
-  return { apikey: key, Authorization: 'Bearer ' + (token || key), 'Content-Type': 'application/json' };
+  return { apikey: key, ...(token && token !== key ? {Authorization:'Bearer '+token} : {}), 'Content-Type': 'application/json' };
 }
 async function jsonRequest(url, options = {}, retry = true) {
   let res = await fetch(base + url, { ...options, headers: { ...headers(), ...options.headers } });
@@ -74,14 +74,14 @@ async function signIn(register=false) {
       session=await jsonRequest('/auth/v1/token?grant_type=password',{method:'POST',
         headers:headers(key),body:JSON.stringify({email:$('name').value.trim(),password:$('password').value})},false);
     } else {
-      session=await jsonRequest('/functions/v1/pin-auth',{method:'POST',headers:headers(key),
+      session=await jsonRequest('/functions/v1/ger-pin-auth',{method:'POST',headers:headers(key),
         body:JSON.stringify({action:register?'register':'login',username:$('name').value.trim(),pin:$('pin').value})},false);
     }
-    const profiles=await jsonRequest('/rest/v1/profiles?id=eq.'+session.user.id+'&select=role');
-    role=profiles[0]?.role || 'member';
-    const rows=await jsonRequest('/rest/v1/workspaces?owner=eq.'+session.user.id+'&select=data,revision');
+    const ger_profiles=await jsonRequest('/rest/v1/ger_profiles?id=eq.'+session.user.id+'&select=role');
+    role=ger_profiles[0]?.role || 'member';
+    const rows=await jsonRequest('/rest/v1/ger_workspaces?owner=eq.'+session.user.id+'&select=data,revision');
     revision=rows[0]?.revision || 0; mode='cloud'; blocked=false; pending=null;
-    $('ai').hidden=role!=='admin'; $('versions').hidden=false; $('recovery').hidden=false; $('reload').hidden=true; $('retry').hidden=true;
+    $('ai').hidden=role!=='admin' || config.aiEnabled!==true; $('versions').hidden=false; $('recovery').hidden=false; $('reload').hidden=true; $('retry').hidden=true;
     $('connection').textContent=role==='admin'?'Ger · Admin':'Signed in';
     status(revision?'Saved to cloud':'New workspace');
     $('password').value=''; $('pin').value='';
@@ -93,7 +93,7 @@ async function flush() {
   const data=pending; pending=null; saving=true; status('Saving…');
   try {
     const owner=session.user.id;
-    const result=await jsonRequest('/rest/v1/workspaces'+(revision?'?owner=eq.'+owner+'&revision=eq.'+revision:''),{
+    const result=await jsonRequest('/rest/v1/ger_workspaces'+(revision?'?owner=eq.'+owner+'&revision=eq.'+revision:''),{
       method:revision?'PATCH':'POST',headers:{Prefer:'return=representation'},
       body:JSON.stringify(revision?{data,revision:revision+1,updated_at:new Date().toISOString()}:
         {owner,data,revision:1,updated_at:new Date().toISOString()})
@@ -130,7 +130,7 @@ $('retry').onclick=()=>{blocked=false;$('retry').hidden=true;$('reload').hidden=
 $('reload').onclick=async()=>{
   if(saving || !confirm('Discard local unsaved changes and open the latest cloud version?'))return;
   try {
-    const rows=await jsonRequest('/rest/v1/workspaces?owner=eq.'+session.user.id+'&select=data,revision');
+    const rows=await jsonRequest('/rest/v1/ger_workspaces?owner=eq.'+session.user.id+'&select=data,revision');
     if(!rows[0])throw Error('No cloud workspace found');
     pending=null;blocked=false;revision=rows[0].revision;$('reload').hidden=true;
     status('Loaded latest cloud version');openFrame(rows[0].data);
@@ -157,7 +157,7 @@ function leave() {
 window.addEventListener('beforeunload',e=>{if(mode==='cloud'&&(pending||saving||blocked)){e.preventDefault();e.returnValue='';}});
 $('versions').onclick=async()=>{
   try {
-    const rows=await jsonRequest('/rest/v1/workspace_versions?owner=eq.'+session.user.id+'&select=revision,saved_at&order=revision.desc&limit=50');
+    const rows=await jsonRequest('/rest/v1/ger_workspace_versions?owner=eq.'+session.user.id+'&select=revision,saved_at&order=revision.desc&limit=50');
     const body=el('div'); if(!rows.length)body.append(el('p','No cloud saves yet.'));
     for(const row of rows) {
       const b=el('button','Version '+row.revision+' · '+new Date(row.saved_at).toLocaleString());
@@ -165,7 +165,7 @@ $('versions').onclick=async()=>{
         if(!confirm('Restore this version as the current workspace?'))return;
         if(pending||saving||blocked){alert('Resolve unsaved changes first.');return;}
         try {
-          const result=await jsonRequest('/rest/v1/workspace_versions?owner=eq.'+session.user.id+'&revision=eq.'+row.revision+'&select=data');
+          const result=await jsonRequest('/rest/v1/ger_workspace_versions?owner=eq.'+session.user.id+'&revision=eq.'+row.revision+'&select=data');
           if(!result[0])throw Error('Version unavailable');
           pending=result[0].data;current=pending;await flush();
           if(blocked)throw Error('Restore could not be saved');
@@ -180,8 +180,9 @@ $('ai').onclick=()=>{
   const body=el('div'),input=el('textarea'),out=el('pre');input.rows=6;input.placeholder='Paste a note to get suggested tasks';
   const b=el('button','Send to AI');b.onclick=async()=>{
     if(!input.value.trim())return;
+    if(!confirm('Send the text shown in this box to OpenAI for task suggestions?'))return;
     b.disabled=true;out.textContent='Requesting suggestions…';
-    try {const r=await jsonRequest('/functions/v1/ai-suggest',{method:'POST',body:JSON.stringify({text:input.value})});out.textContent=r.suggestion;}
+    try {const r=await jsonRequest('/functions/v1/ger-ai-suggest',{method:'POST',body:JSON.stringify({text:input.value,consent:true})});out.textContent=r.suggestion;}
     catch(e){out.textContent=e.message;} finally{b.disabled=false;}
   };
   body.append(el('p','Only the text you enter here is sent to the AI service. Review suggestions before adding tasks.'),input,b,out);
