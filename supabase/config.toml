@@ -1,0 +1,5 @@
+project_id = "ger-lab-online"
+[functions.pin-auth]
+verify_jwt = false
+[functions.ai-suggest]
+verify_jwt = false

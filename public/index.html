@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Ger Lab Workspace</title>
+  <link rel="stylesheet" href="shell.css">
+  <script src="config.js" defer></script>
+  <script src="shell.js" defer></script>
+</head>
+<body>
+  <header class="top"><strong>Ger Lab Workspace</strong><span id="connection">Local demo</span></header>
+  <main id="landing">
+    <h1>Research workspace</h1>
+    <p>Explore the interface with example data or sign in to your own workspace.</p>
+    <div class="actions"><button id="demo">Open public demo</button><button id="guest">PIN account</button><button id="admin">Admin sign in</button></div>
+    <form id="auth" hidden>
+      <h2 id="auth-title"></h2>
+      <label id="name-label">Username <input id="name" autocomplete="username" required></label>
+      <label id="pin-label">Six digit PIN <input id="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password"></label>
+      <label id="password-label" hidden>Password <input id="password" type="password" autocomplete="current-password"></label>
+      <div class="actions"><button type="submit" id="submit">Sign in</button><button type="button" id="register">Create PIN account</button><button type="button" id="cancel">Cancel</button></div>
+    </form>
+    <p id="error" role="alert"></p>
+  </main>
+  <section id="workspace" hidden>
+    <div class="toolbar">
+      <span id="sync" role="status">Opening workspace</span>
+      <div class="actions"><button id="versions">Saved history</button><button id="recovery">Download copy</button><button id="retry" hidden>Retry save</button><button id="reload" hidden>Reload cloud</button><button id="ai" hidden>AI suggestions</button><button id="logout">Close workspace</button></div>
+    </div>
+    <iframe id="frame" title="Research workspace"></iframe>
+  </section>
+  <dialog id="panel"><form method="dialog"><button class="close">Close</button></form><div id="panel-content"></div></dialog>
+</body>
+</html>
