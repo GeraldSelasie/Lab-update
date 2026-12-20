@@ -6,6 +6,11 @@ const key = config.publicKey || '';
 let authMode = '', mode = '', session = null, role = '', revision = 0;
 let pending = null, saving = false, blocked = false, timer = null, current = null;
 const frame = $('frame');
+document.documentElement.dataset.theme = 'pulse';
+frame.addEventListener('load', () => {
+  const theme = frame.contentDocument?.documentElement.dataset.theme;
+  if (theme) document.documentElement.dataset.theme = theme;
+});
 const configured = () => base.startsWith('https://') && !base.includes('YOUR_PROJECT') && key && !key.includes('YOUR_');
 function status(text) { $('sync').textContent = text; }
 function error(text) { $('error').textContent = text; }
@@ -26,7 +31,7 @@ async function jsonRequest(url, options = {}, retry = true) {
 }
 function emptyWorkspace() {
   return {kind:'ger-lab-workspace',version:1,workspaceId:crypto.randomUUID(),projects:[],tasks:[],records:[],
-    context:[],portfolioNotes:[],priorityProjectId:'',plans:{},dailyStats:{},theme:'light',
+    context:[],portfolioNotes:[],priorityProjectId:'',plans:{},dailyStats:{},theme:'pulse',
     draft:{text:'',projectId:'',private:true,type:'note'},savedAt:''};
 }
 function demoWorkspace() {
@@ -104,6 +109,10 @@ async function flush() {
   finally { saving=false; if(pending&&!blocked) flush(); }
 }
 window.addEventListener('message', e => {
+  if(e.origin===location.origin && e.source===frame.contentWindow && e.data?.type==='lab-theme') {
+    document.documentElement.dataset.theme=e.data.theme;
+    return;
+  }
   if(e.origin!==location.origin || e.source!==frame.contentWindow || e.data?.type!=='ger-change') return;
   current=e.data.data;
   if(mode==='demo') {status('Demo changes stay in this session');return;}

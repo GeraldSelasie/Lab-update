@@ -3,7 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Ger Lab Update</title>
+<title>Lab Update</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
 <style>
 :root {
   color-scheme: light;
@@ -526,7 +527,7 @@ textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: .81re
 <body>
 <div class="shell">
   <aside class="sidebar">
-    <div class="brand">Ger Lab Update</div>
+    <div class="brand"><img src="logo.svg" alt="" width="28" height="28" style="vertical-align:middle;margin-right:6px">Lab Update</div>
     <nav aria-label="Research views">
       <button type="button" class="quiet" data-view="today">Today</button>
       <button type="button" class="quiet" data-view="projects">Projects</button>
@@ -543,7 +544,7 @@ textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: .81re
     </div>
     <div class="sidebar-foot">
       <label class="theme-control"><span>Appearance</span><select id="theme-select" aria-label="Appearance"><option value="light">Light</option><option value="dark">Dark blue</option><option value="pulse">Pulse glow</option></select></label>
-      <small class="motto">Ger Lab Update<br>Do hard things, make them simple.</small>
+      <small class="motto">Lab Update<br>Do hard things, make them simple.</small>
       <small id="daily-motivation" class="daily-motivation"></small>
       <div class="save-meta" aria-live="polite">
         <small id="app-version"></small>
@@ -552,7 +553,7 @@ textarea.code { font-family: ui-monospace, Consolas, monospace; font-size: .81re
       </div>
     </div>
   </aside>
-  <main id="view" aria-label="Ger Lab Update"></main>
+  <main id="view" aria-label="Lab Update"></main>
 </div>
 <dialog class="dialog" id="dialog" aria-labelledby="dialog-title"></dialog>
 <input type="file" accept=".json,application/json" id="json-file" hidden="">
@@ -1105,6 +1106,7 @@ function titleValue(control) {
 }
 function paintTheme() {
   document.documentElement.dataset.theme = state.theme;
+  if (window.parent !== window) window.parent.postMessage({type:'lab-theme',theme:state.theme}, location.origin);
   if (!Array.from($('theme-select').options).some(o=>o.value===state.theme)) $('theme-select').add(new Option(state.theme,state.theme)); $('theme-select').value = state.theme;
 }
 function paintMotivation() {
