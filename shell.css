@@ -1,0 +1,14 @@
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;font:15px system-ui,sans-serif;color:#192636;background:#f5f7fa}
+.top,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:white;border-bottom:1px solid #dce3eb}
+.top strong{font-size:18px}.top span,.toolbar span{color:#536779;font-size:13px}
+#landing{max-width:680px;margin:10vh auto;padding:24px}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-.04em;margin:0}p{line-height:1.55}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;border:1px solid #c8d5e1;border-radius:9px;background:white;color:#18314a;padding:8px 13px;cursor:pointer}
+button:hover{background:#e8f2ff}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #3877c6;outline-offset:2px}
+#demo,#submit{background:#204d82;color:white;border-color:#204d82}
+form#auth{margin-top:22px;padding:18px;background:white;border:1px solid #dce3eb;border-radius:12px}
+label{display:grid;gap:5px;margin:10px 0}input,textarea{font:inherit;border:1px solid #c8d5e1;border-radius:7px;padding:9px;width:100%}
+#error{color:#a32e35}.toolbar{padding:7px 14px}.toolbar button{padding:5px 9px;font-size:13px}
+iframe{display:block;width:100%;height:calc(100dvh - 104px);border:0}
+dialog{width:min(540px,94vw);border:1px solid #c8d5e1;border-radius:12px;padding:18px}dialog::backdrop{background:#17263866}.close{float:right}#panel-content{clear:both;padding-top:8px}
